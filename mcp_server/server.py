@@ -4,7 +4,7 @@ import os
 
 from starlette.types import ASGIApp, Scope, Receive, Send
 from mcp.server.fastmcp import FastMCP
-
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp_server.api_client import api_request, current_token
 
 
@@ -158,7 +158,14 @@ class BearerAuthMiddleware:
             current_token.reset(token_context)
 
 
-mcp_app = mcp.streamable_http_app()
+mcp_app = mcp.streamable_http_app(
+    transport_security=TransportSecuritySettings(
+        allowed_hosts=[
+            "twiggy-genie-mcp-bo29.onrender.com",
+            "twiggy-genie-mcp-bo29.onrender.com:*"
+        ]
+    )
+)
 app = BearerAuthMiddleware(mcp_app)
 
 
