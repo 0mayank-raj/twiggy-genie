@@ -614,3 +614,81 @@
     transform: rotate(360deg);
   }
 }
+/* ----------------------------------
+   AUTHENTICATION FORM
+---------------------------------- */
+
+.login-card label {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 12px 0 6px;
+  color: #444;
+}
+
+.login-card input,
+.login-card select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  background: #fff;
+  color: #333;
+  margin-bottom: 8px;
+}
+
+.login-card input:focus,
+.login-card select:focus {
+  border-color: #ff6b35;
+  box-shadow: 0 0 0 2px rgba(255, 107, 53, 0.12);
+}
+
+.login-card select {
+  cursor: pointer;
+}
+
+/* Login / Sign Up Tabs */
+
+.auth-tabs {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  margin: 20px 0 12px;
+  padding: 4px;
+  background: #f2f2f2;
+  border-radius: 10px;
+}
+
+.login-card .auth-tabs button {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #666;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-card .auth-tabs button.active {
+  background: white;
+  color: #ff6b35;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* Submit Button */
+
+.login-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.login-card .auth-tabs button:disabled {
+  opacity: 0.6;
+}

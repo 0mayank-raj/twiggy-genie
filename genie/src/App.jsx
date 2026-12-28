@@ -11,7 +11,18 @@ const API =
 
 function App() {
   const [token, setToken] = useState(localStorage.getItem("token") || "");
-  const [tokenInput, setTokenInput] = useState("");
+  const [authMode, setAuthMode] = useState("login");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+
+  const [authForm, setAuthForm] = useState({
+    email: "",
+    password: "",
+    diet: "veg",
+    allergens: "",
+    city: "Bengaluru",
+    budget: 500
+  });
   const [profile, setProfile] = useState(null);
   const [sessionId, setSessionId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -32,6 +43,70 @@ function App() {
     Authorization: `Bearer ${token}`,
     "Content-Type": "application/json",
   };
+  async function loadUserSession(accessToken) {
+    const authHeaders = {
+      Authorization: `Bearer ${accessToken}`
+    };
+
+    const profileResponse = await fetch(`${API}/profile`, {
+      headers: authHeaders
+    });
+
+    if (!profileResponse.ok) {
+      throw new Error("Session expired. Please log in again.");
+    }
+
+    const profileData = await profileResponse.json();
+
+    setProfile(profileData);
+    setToken(accessToken);
+
+    localStorage.setItem("token", accessToken);
+
+    const [cartResponse, historyResponse] = await Promise.all([
+      fetch(`${API}/cart`, { headers: authHeaders }),
+      fetch(`${API}/orders/history`, { headers: authHeaders })
+    ]);
+
+    if (cartResponse.ok) {
+      setCart(await cartResponse.json());
+    }
+
+    if (historyResponse.ok) {
+      setOrders(await historyResponse.json());
+    }
+  }
+  useEffect(() => {
+    async function restoreSession() {
+      const savedToken = localStorage.getItem("token");
+
+      if (!savedToken) {
+        setAuthChecking(false);
+        return;
+      }
+
+      try {
+        await loadUserSession(savedToken);
+      } catch (error) {
+        console.error("Session restoration failed:", error);
+
+        localStorage.removeItem("token");
+
+        setToken("");
+        setProfile(null);
+        setCart(null);
+        setOrders([]);
+        setMessages([]);
+        setSessionId(null);
+        setCheckoutReady(false);
+        setOrderSuccess(null);
+      } finally {
+        setAuthChecking(false);
+      }
+    }
+
+    restoreSession();
+  }, []);
 
   // ----------------------------------
   // LOGIN
@@ -40,51 +115,71 @@ function App() {
   async function login(e) {
     e.preventDefault();
     setError("");
+    setAuthLoading(true);
 
     try {
-      const response = await fetch(`${API}/profile`, {
+      const response = await fetch(`${API}/auth/login`, {
+        method: "POST",
         headers: {
-          Authorization: `Bearer ${tokenInput}`,
+          "Content-Type": "application/json"
         },
+        body: JSON.stringify({
+          email: authForm.email,
+          password: authForm.password
+        })
       });
-
-      if (!response.ok) {
-        throw new Error("Invalid token or login failed.");
-      }
 
       const data = await response.json();
 
-      localStorage.setItem("token", tokenInput);
-      setToken(tokenInput);
-      setProfile(data);
-
-      const cartResponse = await fetch(`${API}/cart`, {
-        headers: {
-          Authorization: `Bearer ${tokenInput}`,
-        },
-      });
-
-      if (cartResponse.ok) {
-        setCart(await cartResponse.json());
+      if (!response.ok) {
+        throw new Error(data.detail || "Login failed.");
       }
 
-      // Load order history
-      const historyResponse = await fetch(
-        `${API}/orders/history`,
-        {
-          headers: {
-            Authorization: `Bearer ${tokenInput}`,
-          },
-        }
-      );
+      await loadUserSession(data.token);
 
-      if (historyResponse.ok) {
-        setOrders(await historyResponse.json());
-      }
-
-      setTokenInput("");
     } catch (err) {
       setError(err.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function register(e) {
+    e.preventDefault();
+    setError("");
+    setAuthLoading(true);
+
+    try {
+      const response = await fetch(`${API}/auth/register`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          email: authForm.email,
+          password: authForm.password,
+          diet: authForm.diet,
+          allergens: authForm.allergens
+            .split(",")
+            .map(item => item.trim().toLowerCase())
+            .filter(Boolean),
+          city: authForm.city,
+          budget: Number(authForm.budget)
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Registration failed.");
+      }
+
+      await loadUserSession(data.token);
+
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAuthLoading(false);
     }
   }
 
@@ -292,36 +387,190 @@ function App() {
   // LOGIN SCREEN
   // ----------------------------------
 
+
+  // ----------------------------------
+  // AUTHENTICATION SCREEN
+  // ----------------------------------
+
+  if (authChecking) {
+    return (
+      <div className="login-page">
+        <div className="login-card">
+          <div className="brand-icon">
+            <Utensils size={30} />
+          </div>
+          <h1>Twiggy Genie</h1>
+          <p>Restoring your session...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!token || !profile) {
     return (
       <div className="login-page">
-        <form className="login-card" onSubmit={login}>
+        <form
+          className="login-card"
+          onSubmit={authMode === "login" ? login : register}
+        >
           <div className="brand-icon">
             <Utensils size={30} />
           </div>
 
           <h1>Twiggy Genie</h1>
-
           <p>Your AI-powered food ordering assistant</p>
 
-          <label>JWT Access Token</label>
+          {/* Login / Sign Up Tabs */}
+          <div className="auth-tabs">
+            <button
+              type="button"
+              className={authMode === "login" ? "active" : ""}
+              onClick={() => {
+                setAuthMode("login");
+                setError("");
+              }}
+            >
+              Login
+            </button>
 
+            <button
+              type="button"
+              className={authMode === "register" ? "active" : ""}
+              onClick={() => {
+                setAuthMode("register");
+                setError("");
+              }}
+            >
+              Sign Up
+            </button>
+          </div>
+
+          {/* Email */}
+          <label htmlFor="auth-email">Email</label>
           <input
-            type="password"
-            value={tokenInput}
-            onChange={(e) => setTokenInput(e.target.value)}
-            placeholder="Paste your access token"
+            id="auth-email"
+            type="email"
+            value={authForm.email}
+            onChange={(e) =>
+              setAuthForm({
+                ...authForm,
+                email: e.target.value
+              })
+            }
+            placeholder="you@example.com"
             required
           />
 
-          {error && (
-            <div className="error">{error}</div>
+          {/* Password */}
+          <label htmlFor="auth-password">Password</label>
+          <input
+            id="auth-password"
+            type="password"
+            value={authForm.password}
+            onChange={(e) =>
+              setAuthForm({
+                ...authForm,
+                password: e.target.value
+              })
+            }
+            placeholder="At least 8 characters"
+            minLength={8}
+            maxLength={72}
+            required
+          />
+
+          {/* Registration Fields */}
+          {authMode === "register" && (
+            <>
+              <label htmlFor="auth-diet">Diet Preference</label>
+              <select
+                id="auth-diet"
+                value={authForm.diet}
+                onChange={(e) =>
+                  setAuthForm({
+                    ...authForm,
+                    diet: e.target.value
+                  })
+                }
+                required
+              >
+                <option value="veg">Vegetarian</option>
+                <option value="jain">Jain</option>
+                <option value="eggetarian">Eggetarian</option>
+                <option value="nonveg">Non-Vegetarian</option>
+              </select>
+
+              <label htmlFor="auth-allergens">
+                Allergens (comma-separated)
+              </label>
+              <input
+                id="auth-allergens"
+                type="text"
+                value={authForm.allergens}
+                onChange={(e) =>
+                  setAuthForm({
+                    ...authForm,
+                    allergens: e.target.value
+                  })
+                }
+                placeholder="e.g. peanut, dairy"
+              />
+
+              <label htmlFor="auth-city">City</label>
+              <input
+                id="auth-city"
+                type="text"
+                value={authForm.city}
+                onChange={(e) =>
+                  setAuthForm({
+                    ...authForm,
+                    city: e.target.value
+                  })
+                }
+                placeholder="Enter your city"
+                required
+              />
+
+              <label htmlFor="auth-budget">
+                Budget (₹)
+              </label>
+              <input
+                id="auth-budget"
+                type="number"
+                min="1"
+                value={authForm.budget}
+                onChange={(e) =>
+                  setAuthForm({
+                    ...authForm,
+                    budget: e.target.value
+                  })
+                }
+                required
+              />
+            </>
           )}
 
-          <button type="submit">Connect</button>
+          {/* Error Message */}
+          {error && (
+            <div className="error">
+              {error}
+            </div>
+          )}
+
+          {/* Submit */}
+          <button
+            type="submit"
+            disabled={authLoading}
+          >
+            {authLoading
+              ? "Please wait..."
+              : authMode === "login"
+                ? "Login"
+                : "Create Account"}
+          </button>
 
           <small>
-            Your token is stored locally in this browser.
+            Your session is saved in this browser until the token expires.
           </small>
         </form>
       </div>
