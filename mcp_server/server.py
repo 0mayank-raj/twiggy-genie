@@ -8,7 +8,16 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp_server.api_client import api_request, current_token
 
 
-mcp = FastMCP("Twiggy Genie", stateless_http=True)
+mcp = FastMCP(
+    "Twiggy Genie",
+    stateless_http=True,
+    transport_security=TransportSecuritySettings(
+        allowed_hosts=[
+            "twiggy-genie-mcp-bo29.onrender.com",
+            "twiggy-genie-mcp-bo29.onrender.com:*"
+        ]
+    )
+)
 
 
 @mcp.tool()
@@ -158,14 +167,7 @@ class BearerAuthMiddleware:
             current_token.reset(token_context)
 
 
-mcp_app = mcp.streamable_http_app(
-    transport_security=TransportSecuritySettings(
-        allowed_hosts=[
-            "twiggy-genie-mcp-bo29.onrender.com",
-            "twiggy-genie-mcp-bo29.onrender.com:*"
-        ]
-    )
-)
+mcp_app = mcp.streamable_http_app()
 app = BearerAuthMiddleware(mcp_app)
 
 
