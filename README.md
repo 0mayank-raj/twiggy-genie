@@ -119,3 +119,31 @@ The database manages:
 - Order confirmations
 
 Neon PostgreSQL is used for the deployed application, allowing users to access their account and order history across devices.
+
+## 🧠 AI Agent Workflow
+
+Twiggy Genie uses LangGraph to orchestrate an AI-powered food ordering workflow. The agent understands user requests and invokes MCP tools to perform operations through the backend.
+
+### Workflow Architecture
+
+```mermaid
+flowchart TD
+    A["User Request"] --> B["React Frontend"]
+    B --> C["AI Agent Gateway"]
+    C --> D["LangGraph Agent"]
+
+    D <--> E["Google Gemini / Groq"]
+
+    D --> F["MCP Server"]
+    F --> G["MCP Tools"]
+
+    G --> H["FastAPI Backend"]
+    H --> I[("Neon PostgreSQL")]
+
+    I --> H
+    H --> G
+    G --> F
+    F --> D
+    D --> C
+    C --> B
+    B --> J["Response to User"]
