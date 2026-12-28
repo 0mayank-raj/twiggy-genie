@@ -72,6 +72,43 @@ async def get_cart(token):
 async def health():
     return {"status": "healthy"}
 
+# --------------------------------------------------
+# AUTHENTICATION
+# --------------------------------------------------
+
+@app.post("/auth/register")
+async def register(request: dict):
+    async with httpx.AsyncClient(timeout=20) as client:
+        response = await client.post(
+            f"{BACKEND_URL}/api/auth/register",
+            json=request
+        )
+
+    if not response.is_success:
+        raise HTTPException(
+            response.status_code,
+            response.text
+        )
+
+    return response.json()
+
+
+@app.post("/auth/login")
+async def login(request: dict):
+    async with httpx.AsyncClient(timeout=20) as client:
+        response = await client.post(
+            f"{BACKEND_URL}/api/auth/login",
+            json=request
+        )
+
+    if not response.is_success:
+        raise HTTPException(
+            response.status_code,
+            response.text
+        )
+
+    return response.json()
+
 
 @app.get("/profile")
 async def profile(authorization: str = Header(None)):
